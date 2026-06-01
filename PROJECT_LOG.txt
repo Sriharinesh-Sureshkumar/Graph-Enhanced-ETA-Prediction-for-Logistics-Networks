@@ -9,20 +9,30 @@ Project goal:
   understand delay patterns, and use graph features to improve ETA prediction.
   Final output = a consulting-style strategy memo an operations leader could act on.
 
-Dataset: Delhivery logistics data (delivery_data.csv) — 144,867 rows x 24 columns.
+Dataset: Delhivery logistics data (delivery_data.csv) - 144,867 rows x 24 columns.
 
 How to use this file:
-  - Two sections: (A) WORKFLOW LOG  — what was done, phase by phase.
-                  (B) LEARNINGS LOG — concepts learned, in plain English.
+  - Two sections: (A) WORKFLOW LOG  - what was done, phase by phase.
+                  (B) LEARNINGS LOG - concepts learned, in plain English.
   - Append to BOTH sections as the project progresses. Newest entries at the bottom.
+
+--------------------------------------------------------------------------------
+ PROGRESS SNAPSHOT  (last updated: end of Phase 2A)
+--------------------------------------------------------------------------------
+  Current phase  : Phase 2 - Data Cleaning (sub-phase 2A complete)
+  Completed      : Phase 0 (setup), Phase 1 (understanding + report + GitHub),
+                   Phase 2A (datetime conversion)
+  Remaining      : Phase 2B (missing values), 2C (negative/invalid/outliers),
+                   then Phases 3-9
+  Next milestone : Phase 2B - handle missing facility names (293 / 261)
 
 
 ================================================================================
- SECTION A — WORKFLOW LOG
+ SECTION A - WORKFLOW LOG
 ================================================================================
 
 --------------------------------------------------------------------------------
-PHASE 0 — ENVIRONMENT & TOOLING SETUP            [STATUS: COMPLETE]
+PHASE 0 - ENVIRONMENT & TOOLING SETUP            [STATUS: COMPLETE]
 --------------------------------------------------------------------------------
 - Created project folder and opened it in VS Code.
 - Created a Python virtual environment:        python -m venv .venv
@@ -35,9 +45,14 @@ PHASE 0 — ENVIRONMENT & TOOLING SETUP            [STATUS: COMPLETE]
 - Made first commit:                           "Initial project setup: venv, gitignore, requirements"
 - Verified clean state with:                   git status  ->  "working tree clean"
 - Installed core libraries:                    pandas, numpy, jupyter, matplotlib, seaborn
+- Connected project to GitHub (empty repo, no auto README/.gitignore) and pushed:
+      git remote add origin <repo-url>
+      git branch -M main
+      git push -u origin main
+- Verified on GitHub: files present, NO data/ folder (gitignore protected dataset).
 
 --------------------------------------------------------------------------------
-PHASE 1 — DATA UNDERSTANDING                     [STATUS: IN PROGRESS]
+PHASE 1 - DATA UNDERSTANDING                     [STATUS: COMPLETE]
 --------------------------------------------------------------------------------
 - Placed raw dataset at:                        data/raw/delivery_data.csv  (raw = read-only, never edit)
 - Created notebook:                             notebooks/01_data_understanding.ipynb
@@ -46,37 +61,62 @@ PHASE 1 — DATA UNDERSTANDING                     [STATUS: IN PROGRESS]
 
   Key findings:
     * Shape: 144,867 rows x 24 columns.
-    * Data is SEGMENT-LEVEL, not trip-level — multiple rows share the same
+    * Data is SEGMENT-LEVEL, not trip-level - multiple rows share the same
       trip_uuid (each row = one hop/leg of a multi-leg journey).
     * Core problem columns: actual_time vs osrm_time  (real time vs predicted time).
       The gap between them IS the problem statement (OSRM underestimates reality).
     * Graph nodes = source_center / destination_center (facility ID codes).
       Graph edges = corridors between them.
     * route_type column (Carting / FTL) drives the FTL-vs-Carting decision task.
+      Split: FTL 99,660 (~68.8%)  /  Carting 45,207 (~31.2%)  -> imbalanced.
     * ISSUE 1: all timestamp columns stored as TEXT (str), not datetime
-      -> must convert in Phase 2 to enable duration + time-based features.
+      -> fixed in Phase 2A.
     * ISSUE 2: only source_name (293) and destination_name (261) have missing
       values (~0.2%). The ID-code columns are fully populated, so node identity
-      is never lost.
+      is never lost. -> to handle in Phase 2B.
 
-  TODO to finish Phase 1:
-    * Write the Dataset Understanding Report (Phase 1 deliverable).
+  DELIVERABLE (DONE): reports/01_dataset_understanding.md
+    - Written report with column-group breakdown, two data-quality issues,
+      route_type split, and two Mermaid diagrams (trip->segment structure;
+      columns->graph mapping). Pushed to GitHub.
 
 --------------------------------------------------------------------------------
-PHASE 2 — DATA CLEANING                          [STATUS: NOT STARTED]
+PHASE 2 - DATA CLEANING                          [STATUS: IN PROGRESS]
 --------------------------------------------------------------------------------
-  (First sub-phase will be: datetime conversion.)
+- Created notebook:                             notebooks/02_data_cleaning.ipynb
+
+  Sub-phase 2A - Datetime conversion           [DONE]
+    * Converted 4 text-timestamp columns to real datetime:
+        trip_creation_time, od_start_time, od_end_time, cutoff_timestamp
+    * First attempt (auto-detect format) failed with ValueError:
+        "unconverted data remains ... '.505586'"  -> cause = fractional seconds
+        in cutoff_timestamp that the auto-detected "%Y-%m-%d %H:%M:%S" had no slot for.
+    * Final clean solution = loop over a list of column names (DRY), using
+        pd.to_datetime(df[col], format='ISO8601')
+      ISO8601 parsed ALL four cleanly -> confirms timestamps are well-formed.
+    * Verified: df.dtypes shows datetime64[us](4); row count unchanged (144,867);
+      no NaT explosion.
+    * Committed + pushed.
+
+  Sub-phase 2B - Missing values                [NEXT]
+    * To handle: source_name (293 missing), destination_name (261 missing).
+    * Note: corresponding *_center ID codes are fully populated.
+
+  Sub-phase 2C - Negative / invalid / outliers  [NOT STARTED]
+
+  DELIVERABLE (pending): cleaned_delivery_data.csv  -> data/processed/
+                         + short cleaning summary.
 
 
 ================================================================================
- SECTION B — LEARNINGS LOG  (concepts, in plain English)
+ SECTION B - LEARNINGS LOG  (concepts, in plain English)
 ================================================================================
 
 [Virtual environment]
   A private, per-project folder holding its own copy of Python + libraries.
   Gives ISOLATION (projects don't break each other with version conflicts) and
   REPRODUCIBILITY (requirements.txt recreates it anywhere). The .venv folder is
-  disposable — the recipe (requirements.txt) is what matters, so .venv is gitignored.
+  disposable - the recipe (requirements.txt) is what matters, so .venv is gitignored.
 
 [requirements.txt]
   The "recipe" listing the libraries a project needs. Version the recipe, not the
@@ -88,7 +128,7 @@ PHASE 2 — DATA CLEANING                          [STATUS: NOT STARTED]
 
 [Shell vs script mismatch]
   .ps1 scripts are for PowerShell; .bat scripts are for Command Prompt (cmd).
-  Running the wrong one can "succeed silently" but do nothing — activation only
+  Running the wrong one can "succeed silently" but do nothing - activation only
   works when the script matches your shell.
 
 [Git basics]
@@ -99,21 +139,41 @@ PHASE 2 — DATA CLEANING                          [STATUS: NOT STARTED]
   Good commit messages are short, imperative ("Add X", "Fix Y"), and explain what
   changed. "working tree clean" means everything tracked matches the last commit.
 
+[The everyday Git loop]
+  After each meaningful chunk of work:
+     git add .
+     git commit -m "<real description of what changed>"
+     git push
+  Only the message inside the quotes changes each time. Plain "git push" works
+  after the first "git push -u origin main" (the -u linked local main to GitHub).
+
 [.gitignore]
   A list of file patterns Git should never track (e.g. .venv/, raw data, .env
-  secrets). Verify it works: after committing, "git status" should show "clean"
-  and never list the ignored folders.
+  secrets). A rule only ignores files NOT ALREADY tracked. Verify: "git status"
+  should show "clean" and never list the ignored folders / the dataset.
+
+[GitHub first push]
+  Create an EMPTY repo (no auto README/.gitignore/license) to avoid a first-push
+  conflict, since those files already exist locally. GitHub no longer accepts
+  account passwords for pushes - use the browser sign-in popup or a personal
+  access token. Always refresh the repo page after to confirm what actually landed
+  (files present, no dataset/secrets).
 
 [Debugging principle: identical errors]
   If an error is byte-for-byte identical after you "tried something," the something
   probably didn't actually run. Check the prerequisite step succeeded first.
 
 [Debugging principle: trust but verify]
-  Don't assume a command worked — read its output back (e.g. git config user.name,
-  os.getcwd()). Even senior engineers glance at the output rather than say "it's fine."
+  Don't assume a command worked - read its output back (git config user.name,
+  os.getcwd(), df.dtypes). Even senior engineers glance at the output.
+
+[Debugging principle: read the bottom of a traceback]
+  The LAST line of a Python error is usually the most informative. For parsing
+  errors, the "leftover" characters it names point straight at the cause
+  (e.g. "unconverted data remains ... '.505586'" = unexpected fractional seconds).
 
 [pandas DataFrame]
-  pandas loads tabular data into a "DataFrame" — like Excel driven by code
+  pandas loads tabular data into a "DataFrame" - like Excel driven by code
   (reproducible, scales to millions of rows). Convention: import pandas as pd.
   Inspection tools:
      df.head()          -> first 5 rows
@@ -121,11 +181,12 @@ PHASE 2 — DATA CLEANING                          [STATUS: NOT STARTED]
      df.info()          -> every column's data type + non-null count (PRINTS; returns None)
      df.columns         -> list of column names
      df.isnull().sum()  -> count of missing values per column
+     df.dtypes          -> data type of each column
 
 [Relative paths & current working directory (CWD)]
   A relative path like "data/raw/file.csv" is resolved from wherever the code RUNS
   (the CWD), not where the file sits. A notebook in notebooks/ has CWD = notebooks/,
-  so it needs "../data/raw/file.csv" — ".." means "go up one folder to the parent."
+  so it needs "../data/raw/file.csv" - ".." means "go up one folder to the parent."
   Check the CWD with: import os; print(os.getcwd())
 
 [Reading a dataset like a detective]
@@ -136,17 +197,39 @@ PHASE 2 — DATA CLEANING                          [STATUS: NOT STARTED]
   (e.g. "start_scan_to_end_scan" = elapsed time between first and last scan).
 
 [Dates stored as text]
-  If a date is type 'str', pandas treats it as meaningless characters — you cannot
-  do date math (durations) or extract parts (hour, weekday). Converting text ->
-  real datetime unlocks duration features and time-based features (peak hours, etc.).
+  If a date is type 'str', pandas treats it as meaningless characters - you cannot
+  do date math (durations) or extract parts (hour, weekday). Convert text -> real
+  datetime to unlock duration features and time-based features (peak hours, etc.).
+
+[Converting to datetime: pd.to_datetime]
+  pd.to_datetime(df['col']) converts text -> datetime. MUST assign back:
+     df['col'] = pd.to_datetime(df['col'])     (#1 mistake = forgetting this)
+  format options when auto-detect fails:
+     format='ISO8601'  -> precise/strict/fast; expects standard YYYY-MM-DD... form
+     format='mixed'    -> inspects every row individually; slower, can mask issues
+  After converting, the .dt accessor works: df['col'].dt.hour / .dt.dayofweek / etc.
+  Watch for NaT ("Not a Time" = a missing/unparseable datetime).
+
+[DRY principle (Don't Repeat Yourself)]
+  Repeated near-identical lines are a "code smell" - they drift out of sync and are
+  hard to maintain. Replace with a loop over a list:
+     cols = ['a','b','c']
+     for col in cols:
+         df[col] = pd.to_datetime(df[col], format='ISO8601')
+  Logic written once, applied uniformly; future changes touch one line.
+
+[PEP 8 (Python style)]
+  Python's official style guide. Small rules add up to readable, professional code
+  (e.g. no space before a comma, one space after). A formatter like Ruff/Black can
+  auto-fix these on save.
 
 [Project structure habits]
   1. Raw data is read-only forever; outputs go to data/processed/.
   2. Create folders only when a phase needs them (no empty clutter).
   3. notebooks/ = discover (messy lab bench); src/ = keep (trusted reusable code).
   4. Name files by phase + purpose in order (01_, 02_, ...).
-  5. Commit after each meaningful chunk — git status doubles as a tidiness check.
+  5. Commit after each meaningful chunk - git status doubles as a tidiness check.
 
 ================================================================================
- END OF LOG — keep appending as the project grows.
+ END OF LOG - keep appending as the project grows.
 ================================================================================
