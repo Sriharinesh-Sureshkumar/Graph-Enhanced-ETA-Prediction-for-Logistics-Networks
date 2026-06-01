@@ -1,0 +1,152 @@
+================================================================================
+ GRAPH-ENHANCED ETA PREDICTION FOR LOGISTICS NETWORKS
+ Project Log: Workflow + Learnings
+================================================================================
+
+Project goal:
+  Build a system that predicts delivery ETA using logistics data, graph/network
+  intelligence, and machine learning. Identify bottleneck hubs and corridors,
+  understand delay patterns, and use graph features to improve ETA prediction.
+  Final output = a consulting-style strategy memo an operations leader could act on.
+
+Dataset: Delhivery logistics data (delivery_data.csv) — 144,867 rows x 24 columns.
+
+How to use this file:
+  - Two sections: (A) WORKFLOW LOG  — what was done, phase by phase.
+                  (B) LEARNINGS LOG — concepts learned, in plain English.
+  - Append to BOTH sections as the project progresses. Newest entries at the bottom.
+
+
+================================================================================
+ SECTION A — WORKFLOW LOG
+================================================================================
+
+--------------------------------------------------------------------------------
+PHASE 0 — ENVIRONMENT & TOOLING SETUP            [STATUS: COMPLETE]
+--------------------------------------------------------------------------------
+- Created project folder and opened it in VS Code.
+- Created a Python virtual environment:        python -m venv .venv
+- Activated it (PowerShell):                   .venv\Scripts\Activate.ps1
+- Fixed PowerShell script-blocking via:        Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+- Initialized Git:                             git init
+- Created .gitignore (ignores .venv/, __pycache__/, *.pyc,
+  .ipynb_checkpoints/, data/raw/, .env)
+- Set Git identity:                            git config --global user.name / user.email
+- Made first commit:                           "Initial project setup: venv, gitignore, requirements"
+- Verified clean state with:                   git status  ->  "working tree clean"
+- Installed core libraries:                    pandas, numpy, jupyter, matplotlib, seaborn
+
+--------------------------------------------------------------------------------
+PHASE 1 — DATA UNDERSTANDING                     [STATUS: IN PROGRESS]
+--------------------------------------------------------------------------------
+- Placed raw dataset at:                        data/raw/delivery_data.csv  (raw = read-only, never edit)
+- Created notebook:                             notebooks/01_data_understanding.ipynb
+- Loaded data:                                  df = pd.read_csv("../data/raw/delivery_data.csv")
+- Inspected with: df.head(), df.shape, df.info(), df.columns, df.isnull().sum()
+
+  Key findings:
+    * Shape: 144,867 rows x 24 columns.
+    * Data is SEGMENT-LEVEL, not trip-level — multiple rows share the same
+      trip_uuid (each row = one hop/leg of a multi-leg journey).
+    * Core problem columns: actual_time vs osrm_time  (real time vs predicted time).
+      The gap between them IS the problem statement (OSRM underestimates reality).
+    * Graph nodes = source_center / destination_center (facility ID codes).
+      Graph edges = corridors between them.
+    * route_type column (Carting / FTL) drives the FTL-vs-Carting decision task.
+    * ISSUE 1: all timestamp columns stored as TEXT (str), not datetime
+      -> must convert in Phase 2 to enable duration + time-based features.
+    * ISSUE 2: only source_name (293) and destination_name (261) have missing
+      values (~0.2%). The ID-code columns are fully populated, so node identity
+      is never lost.
+
+  TODO to finish Phase 1:
+    * Write the Dataset Understanding Report (Phase 1 deliverable).
+
+--------------------------------------------------------------------------------
+PHASE 2 — DATA CLEANING                          [STATUS: NOT STARTED]
+--------------------------------------------------------------------------------
+  (First sub-phase will be: datetime conversion.)
+
+
+================================================================================
+ SECTION B — LEARNINGS LOG  (concepts, in plain English)
+================================================================================
+
+[Virtual environment]
+  A private, per-project folder holding its own copy of Python + libraries.
+  Gives ISOLATION (projects don't break each other with version conflicts) and
+  REPRODUCIBILITY (requirements.txt recreates it anywhere). The .venv folder is
+  disposable — the recipe (requirements.txt) is what matters, so .venv is gitignored.
+
+[requirements.txt]
+  The "recipe" listing the libraries a project needs. Version the recipe, not the
+  result. Install with: pip install -r requirements.txt
+
+[PowerShell execution policy]
+  Windows PowerShell blocks running .ps1 scripts by default for safety. Lifting it
+  for the current user (RemoteSigned) lets the venv activation script run.
+
+[Shell vs script mismatch]
+  .ps1 scripts are for PowerShell; .bat scripts are for Command Prompt (cmd).
+  Running the wrong one can "succeed silently" but do nothing — activation only
+  works when the script matches your shell.
+
+[Git basics]
+  git = version control = snapshots of your project over time (a safety net + a
+  history). Two-step model:
+     git add   = STAGE changes (put them on the loading dock)
+     git commit = SAVE a labelled snapshot
+  Good commit messages are short, imperative ("Add X", "Fix Y"), and explain what
+  changed. "working tree clean" means everything tracked matches the last commit.
+
+[.gitignore]
+  A list of file patterns Git should never track (e.g. .venv/, raw data, .env
+  secrets). Verify it works: after committing, "git status" should show "clean"
+  and never list the ignored folders.
+
+[Debugging principle: identical errors]
+  If an error is byte-for-byte identical after you "tried something," the something
+  probably didn't actually run. Check the prerequisite step succeeded first.
+
+[Debugging principle: trust but verify]
+  Don't assume a command worked — read its output back (e.g. git config user.name,
+  os.getcwd()). Even senior engineers glance at the output rather than say "it's fine."
+
+[pandas DataFrame]
+  pandas loads tabular data into a "DataFrame" — like Excel driven by code
+  (reproducible, scales to millions of rows). Convention: import pandas as pd.
+  Inspection tools:
+     df.head()          -> first 5 rows
+     df.shape           -> (rows, columns)
+     df.info()          -> every column's data type + non-null count (PRINTS; returns None)
+     df.columns         -> list of column names
+     df.isnull().sum()  -> count of missing values per column
+
+[Relative paths & current working directory (CWD)]
+  A relative path like "data/raw/file.csv" is resolved from wherever the code RUNS
+  (the CWD), not where the file sits. A notebook in notebooks/ has CWD = notebooks/,
+  so it needs "../data/raw/file.csv" — ".." means "go up one folder to the parent."
+  Check the CWD with: import os; print(os.getcwd())
+
+[Reading a dataset like a detective]
+  Before computing anything, LOOK at the data and let it raise questions:
+  repeated IDs across rows hint at grouping (segment vs trip level); a date that
+  "looks" like a date may actually be stored as text. Decode unfamiliar column
+  names by splitting them into words and reasoning from domain logic
+  (e.g. "start_scan_to_end_scan" = elapsed time between first and last scan).
+
+[Dates stored as text]
+  If a date is type 'str', pandas treats it as meaningless characters — you cannot
+  do date math (durations) or extract parts (hour, weekday). Converting text ->
+  real datetime unlocks duration features and time-based features (peak hours, etc.).
+
+[Project structure habits]
+  1. Raw data is read-only forever; outputs go to data/processed/.
+  2. Create folders only when a phase needs them (no empty clutter).
+  3. notebooks/ = discover (messy lab bench); src/ = keep (trusted reusable code).
+  4. Name files by phase + purpose in order (01_, 02_, ...).
+  5. Commit after each meaningful chunk — git status doubles as a tidiness check.
+
+================================================================================
+ END OF LOG — keep appending as the project grows.
+================================================================================
