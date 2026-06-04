@@ -17,14 +17,14 @@ How to use this file:
   - Append to BOTH sections as the project progresses. Newest entries at the bottom.
 
 --------------------------------------------------------------------------------
- PROGRESS SNAPSHOT  (last updated: end of Phase 2A)
+ PROGRESS SNAPSHOT  (last updated: end of Phase 2B)
 --------------------------------------------------------------------------------
-  Current phase  : Phase 2 - Data Cleaning (sub-phase 2A complete)
+  Current phase  : Phase 2 - Data Cleaning (sub-phases 2A + 2B complete)
   Completed      : Phase 0 (setup), Phase 1 (understanding + report + GitHub),
-                   Phase 2A (datetime conversion)
-  Remaining      : Phase 2B (missing values), 2C (negative/invalid/outliers),
+                   Phase 2A (datetime conversion), Phase 2B (missing values)
+  Remaining      : Phase 2C (negative/invalid/outliers),
                    then Phases 3-9
-  Next milestone : Phase 2B - handle missing facility names (293 / 261)
+  Next milestone : Phase 2C - inspect negative/invalid values and outliers
 
 
 ================================================================================
@@ -98,19 +98,70 @@ PHASE 2 - DATA CLEANING                          [STATUS: IN PROGRESS]
       no NaT explosion.
     * Committed + pushed.
 
-  Sub-phase 2B - Missing values                [NEXT]
-    * To handle: source_name (293 missing), destination_name (261 missing).
-    * Note: corresponding *_center ID codes are fully populated.
+  Sub-phase 2B - Missing values                [DONE]
+    * Handled: source_name (293 missing), destination_name (261 missing).
+    * Treatment chosen: fill blanks with the literal "Unknown".
+        df['source_name']      = df['source_name'].fillna("Unknown")
+        df['destination_name'] = df['destination_name'].fillna("Unknown")
+    * Verified: df.isnull().sum() = 0 across all 24 columns (after running in order;
+      note the notebook execution-order gotcha - output only reflects state after
+      the fill cell actually runs).
+    * Committed + pushed.
 
-  Sub-phase 2C - Negative / invalid / outliers  [NOT STARTED]
+  Sub-phase 2C - Negative / invalid / outliers  [NEXT]
 
   DELIVERABLE (pending): cleaned_delivery_data.csv  -> data/processed/
                          + short cleaning summary.
 
 
 ================================================================================
+ SECTION C - DECISIONS & RATIONALE  (the "why" behind judgment calls)
+================================================================================
+  This section records DECISIONS and the reasoning behind them - the stuff an
+  evaluator asks about in a viva ("why did you do it that way?"). Brief asks for
+  choices that are "justified, not just applied" - this is that justification.
+
+[D1 - Missing facility names: fill with "Unknown" now, resolve real names later]
+  Decision: fill the ~554 missing source_name/destination_name with "Unknown"
+  during cleaning; do NOT do full lookup-imputation now.
+  Reasoning:
+    * The names are NOT used in any computation. Graph nodes, ML features, and
+      graph metrics all use the *_center ID CODES, which are 100% populated.
+      So node identity is never lost regardless of the names.
+    * Names only matter for HUMAN-FACING output - labelling the final
+      bottleneck hubs in the Strategy Memo (Task 5) and in visualizations.
+    * Therefore full imputation of all 554 now = speculative work. The targeted,
+      cheaper move is to resolve real names only for the small set of hubs we
+      actually report on, deferred to Phase 9.
+    * "Unknown" (vs leaving true blanks) is honest and never silently breaks a
+      later groupby/merge/plot label.
+  Alternative considered: lookup-imputation (build code->name map from non-missing
+    rows, fill blanks by matching code). Valid and more thorough, but more upfront
+    work than the project needs right now. Rejected on deadline/effort grounds,
+    not correctness.
+  Principle: don't do work until you know you need it.
+
+
+================================================================================
  SECTION B - LEARNINGS LOG  (concepts, in plain English)
 ================================================================================
+
+[Jupyter cell execution order]
+  Notebook cells share state but run in the order you EXECUTE them, not the order
+  they appear on screen. The [n] number beside a cell shows its run sequence. A
+  fix can look like it "didn't work" simply because the verification cell ran
+  BEFORE the fix cell, showing stale output. Safe reset: "Restart Kernel and Run
+  All" runs everything fresh, top to bottom. Also: keep data-loading in its own
+  cell, separate from cleaning steps, so re-running a cleaning step doesn't
+  silently reload fresh raw data and undo prior fills.
+
+[Handling missing values: .fillna]
+  df['col'] = df['col'].fillna("Unknown")   # MUST assign back (same trap as 2A)
+  Match the fill to the data type: a constant like "Unknown" fits categorical
+  TEXT; a mean/median fits NUMBERS, never names. Target specific columns, not the
+  whole DataFrame, so you only treat what you mean to. Options for missing data:
+  drop rows, drop column, fill/impute, or leave as-is - choose by asking: how much
+  is missing, why, and does anything downstream depend on the column?
 
 [Virtual environment]
   A private, per-project folder holding its own copy of Python + libraries.
